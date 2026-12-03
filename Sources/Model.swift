@@ -7,7 +7,7 @@ struct KeyboardProfile: Codable, Equatable {
     let id: String
     var name: String
     var detail: String
-    var enabled = true
+    var enabled = false
     var defaultThreshold = Self.defaultThreshold
     var keyThresholds: [UInt16: Int] = [:]
 
@@ -19,18 +19,29 @@ struct KeyboardProfile: Codable, Equatable {
 
 struct Preferences: Codable, Equatable {
     static let storageKey = "KeyboardDebounce.settings.v1"
-    var enabled = false
     var profiles: [String: KeyboardProfile] = [:]
 
     static func load(from defaults: UserDefaults) -> Self {
-        guard let data = defaults.data(forKey: storageKey),
-              let preferences = try? JSONDecoder().decode(Self.self, from: data) else { return Self() }
-        return preferences
+        guard let data = defaults.data(forKey: storageKey) else { return Self() }
+        let decoder = JSONDecoder()
+        if let legacy = try? decoder.decode(LegacyPreferences.self, from: data) {
+            return Self(profiles: legacy.profiles.mapValues { profile in
+                var updated = profile
+                updated.enabled = legacy.enabled && profile.enabled
+                return updated
+            })
+        }
+        return (try? decoder.decode(Self.self, from: data)) ?? Self()
     }
 
     func save(to defaults: UserDefaults) {
         guard let data = try? JSONEncoder().encode(self) else { return }
         defaults.set(data, forKey: Self.storageKey)
+    }
+
+    private struct LegacyPreferences: Decodable {
+        let enabled: Bool
+        let profiles: [String: KeyboardProfile]
     }
 }
 
@@ -88,12 +99,8 @@ struct KeyFilter {
         return true
     }
 
-    mutating func clearHistory(for senders: Set<UInt64>? = nil) {
-        if let senders {
-            release = release.filter { !senders.contains($0.key.sender) }
-        } else {
-            release.removeAll(keepingCapacity: true)
-        }
+    mutating func clearHistory(for senders: Set<UInt64>) {
+        release = release.filter { !senders.contains($0.key.sender) }
     }
 
     mutating func keepSenders(_ senders: Set<UInt64>) {

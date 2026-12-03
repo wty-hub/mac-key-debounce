@@ -55,13 +55,6 @@ final class Controller: ObservableObject {
         refresh()
     }
 
-    func setEnabled(_ enabled: Bool) {
-        guard preferences.enabled != enabled else { return }
-        preferences.enabled = enabled
-        preferences.save(to: defaults)
-        filter.clearHistory()
-    }
-
     func change(_ id: String, _ edit: (inout KeyboardProfile) -> Void) {
         guard var profile = rows.first(where: { $0.id == id })?.profile else { return }
         edit(&profile)
@@ -144,7 +137,7 @@ final class Controller: ObservableObject {
 
         let key = KeyFilter.Key(sender: sender, code: code)
         let profile = preferences.profiles[keyboard.id] ?? keyboard.defaultProfile
-        let threshold = preferences.enabled ? profile.threshold(for: code) : 0
+        let threshold = profile.threshold(for: code)
         if type == .keyUp {
             return filter.up(key, at: event.timestamp, threshold: threshold) == .forward
         }

@@ -22,7 +22,7 @@ expect(filter.up(first, at: ms(140), threshold: 35), .block, "Suppressed release
 expect(filter.down(first, at: ms(155), threshold: 35, repeat: false), .forward, "Exact threshold; blocked pair did not extend window")
 expect(filter.up(first, at: ms(160), threshold: 35), .forward, "Release after threshold")
 expect(filter.down(first, at: ms(170), threshold: 35, repeat: false), .blockNewPress, "Second chatter")
-filter.clearHistory()
+filter.clearHistory(for: [first.sender])
 expect(filter.up(first, at: ms(171), threshold: 0), .block, "Pausing does not leak a suppressed release")
 expect(filter.down(first, at: ms(172), threshold: 0, repeat: false), .forward, "Paused key passes")
 expect(filter.up(first, at: ms(175), threshold: 35), .forward, "Enabling mid-press passes unmatched release")
@@ -38,15 +38,17 @@ let defaultsName = "KeyDebounceTests-\(UUID().uuidString)"
 let defaults = UserDefaults(suiteName: defaultsName)!
 defer { defaults.removePersistentDomain(forName: defaultsName) }
 var preferences = Preferences.load(from: defaults)
-expect(preferences.enabled, false, "Global toggle starts paused")
+expect(preferences.profiles, [:], "Fresh preferences have no enabled keyboard")
 var a = KeyboardProfile(id: "a", name: "A", detail: "USB")
+expect(a.enabled, false, "New keyboards default to off")
+expect(a.threshold(for: 0), 0, "New keyboards do not filter")
+a.enabled = true
 expect(a.threshold(for: 0), 35, "Unconfigured keys inherit the keyboard default")
 a.defaultThreshold = 25
 a.keyThresholds = [0: 70, 1: 0]
 var b = KeyboardProfile(id: "b", name: "B", detail: "USB")
 b.defaultThreshold = 45
 b.enabled = false
-preferences.enabled = true
 preferences.profiles = [a.id: a, b.id: b]
 preferences.save(to: defaults)
 let restored = Preferences.load(from: defaults)
@@ -57,5 +59,19 @@ expect(restored.profiles["a"]?.threshold(for: 2), 25, "Other keys keep keyboard 
 expect(restored.profiles["b"]?.threshold(for: 0), 0, "Device switch wins over per-key settings")
 b.enabled = true
 expect(b.threshold(for: 0), 45, "Re-enabling a keyboard restores its own default value")
+
+struct LegacySettings: Encodable {
+    let enabled: Bool
+    let profiles: [String: KeyboardProfile]
+}
+
+for wasEnabled in [false, true] {
+    let old = LegacySettings(enabled: wasEnabled, profiles: preferences.profiles)
+    defaults.set(try JSONEncoder().encode(old), forKey: Preferences.storageKey)
+    let migrated = Preferences.load(from: defaults)
+    expect(migrated.profiles["a"]?.enabled, wasEnabled, "Migration preserves the first keyboard's effective state")
+    expect(migrated.profiles["b"]?.enabled, false, "Migration keeps the second keyboard off")
+    expect(migrated.profiles["a"]?.keyThresholds[0], 70, "Migration preserves single-key thresholds")
+}
 
 print("KeyDebounce tests passed.")

@@ -41,9 +41,6 @@ struct SettingsView: View {
                 Button("授权…", action: controller.requestPermission)
                     .accessibilityIdentifier("grant-permission")
             }
-            Toggle("总开关", isOn: Binding(get: { controller.preferences.enabled }, set: controller.setEnabled))
-                .toggleStyle(.switch)
-                .accessibilityIdentifier("global-switch")
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 15)
@@ -51,7 +48,8 @@ struct SettingsView: View {
 
     private var status: String {
         if !controller.ready { return "需要系统权限才能过滤按键" }
-        return controller.preferences.enabled ? "去抖已启用" : "去抖已暂停"
+        let active = controller.rows.filter { $0.connected && $0.profile.enabled }.count
+        return active == 0 ? "当前没有键盘开启去抖" : "\(active) 把键盘已开启去抖"
     }
 
     private var sidebar: some View {

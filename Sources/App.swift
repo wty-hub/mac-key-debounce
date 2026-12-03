@@ -41,9 +41,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         menu.addItem(actionItem("设置…", action: #selector(showSettings), shortcut: ","))
-        let overall = actionItem("总开关", action: #selector(toggleOverall))
-        overall.state = controller.preferences.enabled ? .on : .off
-        menu.addItem(overall)
 
         let connected = controller.rows.filter(\.connected)
         if !connected.isEmpty {
@@ -64,10 +61,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         let item = NSMenuItem(title: title, action: action, keyEquivalent: shortcut)
         item.target = self
         return item
-    }
-
-    @objc private func toggleOverall() {
-        controller.setEnabled(!controller.preferences.enabled)
     }
 
     @objc private func toggleKeyboard(_ item: NSMenuItem) {

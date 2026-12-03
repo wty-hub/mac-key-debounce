@@ -45,7 +45,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         controller.cancelCapture()
     }
 
+    func windowDidDeminiaturize(_ notification: Notification) {
+        controller.settingsShown()
+    }
+
     func menuNeedsUpdate(_ menu: NSMenu) {
+        controller.refreshAuthorization()
         menu.removeAllItems()
         let authorization = controller.authorization
         menu.addItem(NSMenuItem(title: authorization.summary, action: nil, keyEquivalent: ""))
@@ -101,5 +106,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         }
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
+        controller.settingsShown()
     }
 }

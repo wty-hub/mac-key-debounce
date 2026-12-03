@@ -13,6 +13,8 @@ struct Keyboard: Identifiable, Equatable {
 }
 
 enum KeyboardRegistry {
+    static let serviceClass = "IOHIDEventService"
+
     private struct Service {
         let sender: UInt64
         let model: String
@@ -51,7 +53,7 @@ enum KeyboardRegistry {
 
     static func keyboardsBySender() -> [UInt64: Keyboard]? {
         var iterator: io_iterator_t = 0
-        guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOHIDEventService"), &iterator)
+        guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching(serviceClass), &iterator)
                 == KERN_SUCCESS else { return nil }
         defer { IOObjectRelease(iterator) }
 
@@ -95,4 +97,55 @@ enum KeyboardRegistry {
         return Service(sender: sender, model: "\(vendor):\(product):\(displayName)", name: displayName,
                        transport: transport, builtIn: builtIn, serial: serial, location: location)
     }
+}
+
+final class KeyboardRegistryWatcher {
+    var onChange: (() -> Void)?
+    private var port: IONotificationPortRef?
+    private var source: CFRunLoopSource?
+    private var iterators: [io_iterator_t] = []
+
+    var isWatching: Bool { port != nil }
+
+    func start() {
+        guard port == nil, let port = IONotificationPortCreate(kIOMainPortDefault) else { return }
+        self.port = port
+        for notification in [kIOFirstMatchNotification, kIOTerminatedNotification] {
+            var iterator: io_iterator_t = 0
+            let result = IOServiceAddMatchingNotification(
+                port, notification, IOServiceMatching(KeyboardRegistry.serviceClass),
+                { context, iterator in
+                    guard let context else { return }
+                    let watcher = Unmanaged<KeyboardRegistryWatcher>.fromOpaque(context).takeUnretainedValue()
+                    KeyboardRegistryWatcher.drain(iterator)
+                    watcher.onChange?()
+                },
+                Unmanaged.passUnretained(self).toOpaque(), &iterator
+            )
+            guard result == KERN_SUCCESS else { stop(); return }
+            iterators.append(iterator)
+            Self.drain(iterator)
+        }
+        guard let source = IONotificationPortGetRunLoopSource(port)?.takeUnretainedValue() else { stop(); return }
+        self.source = source
+        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+    }
+
+    func stop() {
+        if let source { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes) }
+        for iterator in iterators { IOObjectRelease(iterator) }
+        iterators.removeAll()
+        if let port { IONotificationPortDestroy(port) }
+        source = nil
+        port = nil
+    }
+
+    private static func drain(_ iterator: io_iterator_t) {
+        // Emptying the iterator arms the next notification.
+        while case let entry = IOIteratorNext(iterator), entry != 0 {
+            IOObjectRelease(entry)
+        }
+    }
+
+    deinit { stop() }
 }

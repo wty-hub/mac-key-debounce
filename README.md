@@ -1,5 +1,7 @@
 # 键盘去抖
 
+<img src="Resources/AppIcon.png" width="96" height="96" alt="键盘去抖图标">
+
 原生 macOS 菜单栏工具。每把键盘有独立开关、默认去抖阈值和单键覆盖，用于缓解机械轴一次按下却触发多次的问题。
 
 ## 使用

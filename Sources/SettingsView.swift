@@ -28,8 +28,10 @@ struct SettingsView: View {
 
     private var header: some View {
         HStack(spacing: 13) {
-            Image(systemName: "keyboard")
-                .font(.system(size: 24, weight: .medium))
+            Image(nsImage: DebounceIcon.template)
+                .renderingMode(.template)
+                .resizable()
+                .frame(width: 26, height: 26)
                 .foregroundStyle(.tint)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {

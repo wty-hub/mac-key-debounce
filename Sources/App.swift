@@ -21,7 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         controller.start()
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.autosaveName = "KeyDebounce"
-        item.button?.image = NSImage(systemSymbolName: "keyboard", accessibilityDescription: "键盘去抖")
+        item.button?.image = DebounceIcon.template
         item.button?.toolTip = "键盘去抖"
         let menu = NSMenu()
         menu.delegate = self

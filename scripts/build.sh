@@ -9,8 +9,17 @@ staging_dir="$(mktemp -d "$output_dir/.key-debounce.XXXXXX")"
 trap 'rm -rf "$staging_dir"' EXIT
 
 app="$staging_dir/KeyDebounce.app"
-mkdir -p "$app/Contents/MacOS"
+iconset="$staging_dir/AppIcon.iconset"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$iconset"
 cp "$repo_dir/Resources/Info.plist" "$app/Contents/Info.plist"
+for size in 16 32 128 256 512; do
+    sips -z "$size" "$size" "$repo_dir/Resources/AppIcon.png" \
+        --out "$iconset/icon_${size}x${size}.png" >/dev/null
+    retina_size=$((size * 2))
+    sips -z "$retina_size" "$retina_size" "$repo_dir/Resources/AppIcon.png" \
+        --out "$iconset/icon_${size}x${size}@2x.png" >/dev/null
+done
+iconutil -c icns -o "$app/Contents/Resources/AppIcon.icns" "$iconset"
 for architecture in arm64 x86_64; do
     xcrun swiftc -swift-version 5 -target "$architecture-apple-macosx14.0" \
         -parse-as-library -warnings-as-errors -O "$repo_dir"/Sources/*.swift -o "$staging_dir/$architecture"

@@ -8,5 +8,5 @@ test_dir="$(mktemp -d "$test_root/key-debounce-tests.XXXXXX")"
 trap 'rm -rf "$test_dir"' EXIT
 
 xcrun swiftc -swift-version 5 -warnings-as-errors "$repo_dir/Sources/Model.swift" \
-    "$repo_dir/Tests/main.swift" -o "$test_dir/KeyDebounceTests"
+    "$repo_dir/Sources/InputAuthorization.swift" "$repo_dir/Tests/main.swift" -o "$test_dir/KeyDebounceTests"
 "$test_dir/KeyDebounceTests"

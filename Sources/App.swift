@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 @main
@@ -15,14 +16,20 @@ enum AppEntry {
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelegate {
     private let controller = Controller()
     private var statusItem: NSStatusItem?
+    private var authorizationObservation: AnyCancellable?
     private var window: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         controller.start()
-        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.autosaveName = "KeyDebounce"
-        item.button?.image = DebounceIcon.template
-        item.button?.toolTip = "键盘去抖"
+        authorizationObservation = controller.$authorization.sink { [weak item] authorization in
+            guard let button = item?.button else { return }
+            button.image = authorization == .ready ? DebounceIcon.template : DebounceIcon.warningTemplate
+            let label = "键盘去抖 · \(authorization.summary)"
+            button.toolTip = label
+            button.setAccessibilityLabel(label)
+        }
         let menu = NSMenu()
         menu.delegate = self
         item.menu = menu
@@ -40,6 +47,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
+        let authorization = controller.authorization
+        menu.addItem(NSMenuItem(title: authorization.summary, action: nil, keyEquivalent: ""))
+        if let label = authorization.actionLabel {
+            menu.addItem(actionItem(label, action: #selector(resolveAuthorization)))
+        }
+        menu.addItem(.separator())
         menu.addItem(actionItem("设置…", action: #selector(showSettings), shortcut: ","))
 
         let connected = controller.rows.filter(\.connected)
@@ -69,6 +82,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     }
 
     @objc private func quit() { NSApp.terminate(nil) }
+
+    @objc private func resolveAuthorization() { controller.resolveAuthorization() }
 
     @objc private func showSettings() {
         if window == nil {

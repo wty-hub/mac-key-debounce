@@ -27,29 +27,50 @@ struct SettingsView: View {
     }
 
     private var header: some View {
-        HStack(spacing: 13) {
-            Image(nsImage: DebounceIcon.template)
-                .renderingMode(.template)
-                .resizable()
-                .frame(width: 26, height: 26)
-                .foregroundStyle(.tint)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 3) {
-                Text("键盘去抖").font(.title2.weight(.semibold))
-                Text(status).font(.callout).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 13) {
+                Image(nsImage: DebounceIcon.template)
+                    .renderingMode(.template)
+                    .resizable()
+                    .frame(width: 26, height: 26)
+                    .foregroundStyle(.tint)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("键盘去抖").font(.title2.weight(.semibold))
+                    if controller.ready {
+                        Text("\(controller.authorization.summary) · \(activeKeyboardSummary)")
+                            .font(.callout).foregroundStyle(.secondary)
+                    }
+                }
             }
-            Spacer()
-            if !controller.ready {
-                Button("授权…", action: controller.requestPermission)
-                    .accessibilityIdentifier("grant-permission")
+            if let guidance = controller.authorization.guidance,
+               let actionLabel = controller.authorization.actionLabel {
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(controller.authorization.summary).font(.headline)
+                            .accessibilityIdentifier("authorization-status")
+                        Text(guidance).font(.callout).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text("去抖暂未生效，按键直接通过。")
+                            .font(.callout).foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Button(actionLabel, action: controller.resolveAuthorization)
+                        .accessibilityIdentifier("grant-permission")
+                }
+                .padding(12)
+                .background(.orange.opacity(0.10), in: RoundedRectangle(cornerRadius: 9))
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 20)
         .padding(.vertical, 15)
     }
 
-    private var status: String {
-        if !controller.ready { return "需要系统权限才能过滤按键" }
+    private var activeKeyboardSummary: String {
         let active = controller.rows.filter { $0.connected && $0.profile.enabled }.count
         return active == 0 ? "当前没有键盘开启去抖" : "\(active) 把键盘已开启去抖"
     }
@@ -68,9 +89,7 @@ struct SettingsView: View {
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 3) {
                             Text(row.profile.name).lineLimit(1)
-                            Text(row.connected
-                                 ? (row.profile.enabled ? "已连接 · 开启" : "已连接 · 关闭")
-                                 : "离线 · 配置已保存")
+                            Text(connectionDescription(row))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -82,6 +101,12 @@ struct SettingsView: View {
             }
             .listStyle(.sidebar)
         }
+    }
+
+    private func connectionDescription(_ row: Controller.Row) -> String {
+        guard row.connected else { return "离线 · 配置已保存" }
+        guard row.profile.enabled else { return "已连接 · 关闭" }
+        return controller.ready ? "已连接 · 去抖中" : "已连接 · 去抖未生效"
     }
 
     private func editor(_ row: Controller.Row) -> some View {

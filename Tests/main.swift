@@ -74,4 +74,15 @@ for wasEnabled in [false, true] {
     expect(migrated.profiles["a"]?.keyThresholds[0], 70, "Migration preserves single-key thresholds")
 }
 
+expect(InputAuthorization.current(accessibility: false, listening: true, inputMonitoring: true),
+       .accessibilityRequired, "Missing permission takes precedence over tap state")
+expect(InputAuthorization.current(accessibility: true, listening: false, inputMonitoring: false),
+       .inputMonitoringRequired, "Input Monitoring is requested only if the tap could not start")
+expect(InputAuthorization.current(accessibility: true, listening: false, inputMonitoring: true),
+       .listenerUnavailable, "Authorized listener failures are separate from missing permissions")
+expect(InputAuthorization.current(accessibility: true, listening: true, inputMonitoring: false),
+       .ready, "An active tap is ready without another permission prompt")
+expect(InputAuthorization.accessibilityPaneName(majorVersion: 26), "无障碍", "Earlier Privacy & Security label")
+expect(InputAuthorization.accessibilityPaneName(majorVersion: 27), "设备控制和数据访问", "macOS 27 permission label")
+
 print("KeyDebounce tests passed.")

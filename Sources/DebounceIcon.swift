@@ -28,4 +28,24 @@ enum DebounceIcon {
         image.accessibilityDescription = "键盘去抖"
         return image
     }()
+
+    static let warningTemplate: NSImage = {
+        let image = NSImage(size: NSSize(width: 24, height: 18), flipped: false) { _ in
+            template.draw(at: .zero, from: .zero, operation: .sourceOver, fraction: 1)
+
+            NSColor.black.setStroke()
+            let stem = NSBezierPath()
+            stem.move(to: NSPoint(x: 20.5, y: 12.4))
+            stem.line(to: NSPoint(x: 20.5, y: 8.2))
+            stem.lineCapStyle = .round
+            stem.lineWidth = 1.7
+            stem.stroke()
+
+            NSColor.black.setFill()
+            NSBezierPath(ovalIn: NSRect(x: 19.5, y: 4.2, width: 2, height: 2)).fill()
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }()
 }

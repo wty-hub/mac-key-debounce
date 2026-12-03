@@ -11,11 +11,12 @@ final class Controller: ObservableObject {
 
     @Published private(set) var preferences: Preferences
     @Published private(set) var rows: [Row] = []
-    @Published private(set) var ready = false
+    @Published private(set) var authorization = InputAuthorization.accessibilityRequired
     @Published private(set) var visibleCounts: [String: Int] = [:]
     @Published private(set) var captureID: String?
     @Published private(set) var recentDeviceID: String?
 
+    var ready: Bool { authorization == .ready }
     weak var settingsWindow: NSWindow?
     let tap = InputTap()
     private let defaults: UserDefaults
@@ -45,14 +46,21 @@ final class Controller: ObservableObject {
         tap.stop()
     }
 
-    func requestPermission() {
-        if !AXIsProcessTrusted() {
+    func resolveAuthorization() {
+        let current = authorization
+        switch current {
+        case .accessibilityRequired:
             let prompt = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
             AXIsProcessTrustedWithOptions([prompt: true] as CFDictionary)
-        } else if !CGPreflightListenEventAccess() {
+        case .inputMonitoringRequired:
             CGRequestListenEventAccess()
+        case .listenerUnavailable, .ready:
+            break
         }
         refresh()
+        if authorization == current, let url = current.settingsURL {
+            NSWorkspace.shared.open(url)
+        }
     }
 
     func change(_ id: String, _ edit: (inout KeyboardProfile) -> Void) {
@@ -102,11 +110,12 @@ final class Controller: ObservableObject {
             tap.stop()
             filter = KeyFilter()
         }
-        let active = trusted && tap.running
-        if ready != active { ready = active }
+        let updated = InputAuthorization.current(accessibility: trusted, listening: tap.running,
+                                                 inputMonitoring: CGPreflightListenEventAccess())
+        if authorization != updated { authorization = updated }
         if visibleCounts != totals { visibleCounts = totals }
         if recentDeviceID != latestDevice { recentDeviceID = latestDevice }
-        if captureID != nil && (DispatchTime.now().uptimeNanoseconds >= captureExpiry
+        if captureID != nil && (!ready || DispatchTime.now().uptimeNanoseconds >= captureExpiry
             || settingsWindow?.isKeyWindow != true) {
             cancelCapture()
         }

@@ -20,6 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     func applicationDidFinishLaunching(_ notification: Notification) {
         controller.start()
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        item.autosaveName = "KeyDebounce"
         item.button?.image = NSImage(systemSymbolName: "keyboard", accessibilityDescription: "键盘去抖")
         item.button?.toolTip = "键盘去抖"
         let menu = NSMenu()
